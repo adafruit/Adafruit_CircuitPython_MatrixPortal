@@ -27,11 +27,13 @@ Implementation Notes
 """
 
 import os
+import sys
 
 import board
 import displayio
 import framebufferio
 import rgbmatrix
+import supervisor
 
 __version__ = "0.0.0+auto.0"
 __repo__ = "https://github.com/adafruit/Adafruit_CircuitPython_MatrixPortal.git"
@@ -157,7 +159,12 @@ class Matrix:
             addr_pins = alt_addr_pins
 
         try:
-            displayio.release_displays()
+            # Release any display and its resources kept from an earlier run.
+            if sys.implementation.version[0] < 11:
+                displayio.release_displays()
+            elif supervisor.runtime.display:
+                supervisor.runtime.display.deinit()
+
             if tile_rows > 1:
                 matrix = rgbmatrix.RGBMatrix(
                     width=width,
@@ -197,6 +204,9 @@ class Matrix:
                     output_enable_pin=oe_pin,
                 )
             self.display = framebufferio.FramebufferDisplay(matrix, rotation=rotation)
+            # Show the REPL and errors on the matrix.
+            if sys.implementation.version[0] >= 11:
+                supervisor.runtime.display = self.display
         except TypeError:
             if tile_rows > 1:
                 raise RuntimeError(
